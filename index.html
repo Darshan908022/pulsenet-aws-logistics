@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Blood Tracker Dashboard</title>
+    <!-- Open-source interactive map styling -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f9; }
+        h2 { color: #d9534f; margin-bottom: 10px; }
+        #map { height: 500px; width: 100%; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .controls { margin-bottom: 15px; }
+        button { background-color: #d9534f; color: white; border: none; padding: 10px 15px; font-size: 14px; border-radius: 6px; cursor: pointer; }
+        button:hover { background-color: #c9302c; }
+    </style>
+</head>
+<body>
+
+    <h2>Live Blood Donor Tracking Map</h2>
+    <div class="controls">
+        <button onclick="fetchDonorPositions()">🔄 Refresh Live Donors</button>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Open-source interactive map script engine -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // 1. Initialize the map centered around Chennai [Latitude, Longitude]
+        const map = L.map('map').setView([13.0827, 80.2707], 12);
+
+        // 2. Load open-source map tile textures
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Array to keep track of active map pins
+        let mapMarkers = [];
+
+        // 3. Fetch data from your Python AWS API endpoint
+        async function fetchDonorPositions() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/donors/positions');
+                const data = await response.json();
+                
+                // Clear out older pins from the map before updating
+                mapMarkers.forEach(marker => map.removeLayer(marker));
+                mapMarkers = [];
+
+                // Loop through every donor coordinate sent back by Amazon Location Service
+                data.active_donors.forEach(donor => {
+                    const donorId = donor.DeviceId;
+                    const longitude = donor.Position[0]; // AWS Order is [Lon, Lat]
+                    const latitude = donor.Position[1];
+                    const timestamp = new Date(donor.SampleTime).toLocaleTimeString();
+
+                    // Create a visual red map pin for the donor
+                    const marker = L.marker([latitude, longitude]).addTo(map)
+                        .bindPopup(`<b>Donor:</b> ${donorId}<br><b>Last Updated:</b> ${timestamp}`)
+                        .openPopup();
+                    
+                    mapMarkers.push(marker);
+                });
+
+            } catch (error) {
+                console.error("Error updating live tracking dashboard map:", error);
+            }
+        }
+
+        // Run the fetch function automatically the split second the page finishes loading
+        fetchDonorPositions();
+        
+        // Auto-refresh the map pins every 10 seconds for real-time simulation
+        setInterval(fetchDonorPositions, 10000);
+    </script>
+</body>
+</html>

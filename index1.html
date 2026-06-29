@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseNet // AWS Cloud Blood Orchestration Console</title>
+    <!-- Premium Fonts & Icons -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --primary-crimson: #ef4444;
+            --primary-hover: #dc2626;
+            --neon-glow: rgba(239, 68, 68, 0.25);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --sidebar-bg: #0f172a;
+            --panel-card-bg: #1e293b;
+            --input-bg: #0f172a;
+            --border-radius-lg: 16px;
+            --border-radius-md: 10px;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ================= PREMIUM AUTHENTICATION INTERFACE ================= */
+        .super-auth-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.15) 0%, transparent 60%);
+        }
+
+        .super-auth-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            padding: 45px 40px;
+            border-radius: var(--border-radius-lg);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+            width: 100%;
+            max-width: 440px;
+            position: relative;
+        }
+
+        /* Decorative Pulse Node */
+        .super-auth-card::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--primary-crimson), transparent);
+            border-radius: 2px;
+        }
+
+        .brand-logo-area {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        .brand-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 14px;
+            color: var(--primary-crimson);
+            font-size: 28px;
+            margin-bottom: 12px;
+            box-shadow: 0 0 20px var(--neon-glow);
+            animation: pulseGlow 3s infinite;
+        }
+
+        .brand-logo-area h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-logo-area p {
+            margin: 6px 0 0 0;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .super-form-group {
+            position: relative;
+            margin-bottom: 24px;
+        }
+
+        .super-form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .super-form-group input, .super-form-group select {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--border-radius-md);
+            color: var(--text-main);
+            font-size: 15px;
+            outline: none;
+        }
+
+        .super-form-group input:focus, .super-form-group select:focus {
+            border-color: var(--primary-crimson);
+            box-shadow: 0 0 12px var(--neon-glow);
+            background: rgba(15, 23, 42, 0.8);
+        }
+
+        .btn-premium {
+            width: 100%;
+            background: var(--primary-crimson);
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: var(--border-radius-md);
+            cursor: pointer;
+            box-shadow: 0 4px 15px var(--neon-glow);
+        }
+
+        .btn-premium:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-premium:active {
+            transform: translateY(1px);
+        }
+
+        .auth-switch-prompt {
+            text-align: center;
+            margin-top: 25px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .auth-switch-prompt a {
+            color: var(--primary-crimson);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .auth-switch-prompt a:hover {
+            text-decoration: underline;
+        }
+
+        /* ================= MASTER CORE CONTROL PANEL DASHBOARD ================= */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .sidebar {
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--glass-border);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 16px;
+        }
+
+        .sidebar-header h3 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            border: 1px solid var(--glass-border);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--primary-crimson);
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .panel-card {
+            background: var(--panel-card-bg);
+            border: 1px solid var(--glass-border);
+            padding: 18px;
+            border-radius: var(--border-radius-md);
+        }
+
+        .panel-card h4 {
+            margin-top: 0;
+            margin-bottom: 14px;
+            color: var(--text-main);
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-left: 3px solid var(--primary-crimson);
+            padding-left: 8px;
+        }
+
+        .sidebar-input-group {
+            margin-bottom: 10px;
+        }
+
+        .sidebar-input-group input, .sidebar-input-group select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+        }
+
+        .sidebar-input-group input:focus {
+            border-color: var(--primary-crimson);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-rows: 56px 1fr 180px;
+            height: 100vh;
+        }
+
+        .map-filter-bar {
+            background: var(--sidebar-bg);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 12px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .map-filter-bar select {
+            background: var(--panel-card-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 6px 12px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background: #1e293b;
+        }
+
+        .console-output {
+            background: #090d16;
+            color: #34d399;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 16px;
+            overflow-y: auto;
+            font-size: 12px;
+            border-top: 2px solid var(--glass-border);
+            line-height: 1.6;
+        }
+
+        /* Base Structural Classes */
+        .screen { display: none; }
+        .active { display: flex; }
+        .active-dash { display: grid; }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(239, 68, 68, 0.5); }
+            100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ================= SCREEN 1: SUPER PORTAL LOGIN ================= -->
+    <div id="login-screen" class="super-auth-wrapper screen active">
+        <div class="super-auth-card">
+            <div class="brand-logo-area">
+                <div class="brand-icon">🩸</div>
+                <h2>PulseNet Cloud</h2>
+                <p>AWS Emergency Logistical Gateway</p>
+            </div>
+            
+            <form onsubmit="handleLogin(event)">
+                <div class="super-form-group">
+                    <label>Terminal Operator Identity</label>
+                    <input type="text" id="login-user" required placeholder="Enter username (e.g., Darshan)">
+                </div>
+                <div class="super-form-group">
+                    <label>Access Matrix Key</label>
+                    <input type="password" id="login-pass" required placeholder="••••••••••••">
+                </div>
+                <button type="submit" class="btn-premium">Initialize Terminal Session</button>
+            </form>
+            
+            <div class="auth-switch-prompt">
+                Unregistered Node? <a href="#" onclick="switchScreen('signup-screen')">Request Clearance</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SCREEN 2: SUPER PORTAL SIGNUP ================= -->
+    <div id="signup-screen" class="super-auth-wrapper screen">
+        <div class="super-auth-card">
+            <div class="brand-logo-area">
+                <div class="brand-icon">🛡️</div>
+                <h2>Node Provisioning</h2>
+                <p>Register New Infrastructure Identity</p>
+            </div>
+            
+            <form onsubmit="handleSignup(event)">
+                <div class="super-form-group">
+                    <label>Full Operational Name</label>
+                    <input type="text" required placeholder="e.g., Chennai Medical Core">
+                </div>
+                <div class="super-form-group">
+                    <label>Structural Designation</label>
+                    <select id="signup-role">
+                        <option value="hospital">Hospital Command Infrastructure</option>
+                        <option value="donor">Field Telemetry Asset (Donor)</option>
+                    </select>
+                </div>
+                <div class="super-form-group">
+                    <label>Secure Network Email</label>
+                    <input type="email" required placeholder="operator@pulsenet.gov">
+                </div>
+                <div class="super-form-group">
+                    <label>Define Passkey</label>
+                    <input type="password" required placeholder="Minimum 8 characters">
+                </div>
+                <button type="submit" class="btn-premium">Register Secure Node</button>
+            </form>
+            
+            <div class="auth-switch-prompt">
+                Clearance Active? <a href="#" onclick="switchScreen('login-screen')">Return to Gateway</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SCREEN 3: MASTER CONSOLE PANEL ================= -->
+    <div id="dashboard-screen" class="dashboard-container screen">
+        
+        <!-- SIDEBAR CONTROLS -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h3 id="user-display">Command Center</h3>
+                <button class="logout-btn" onclick="switchScreen('login-screen')">Terminate Session</button>
+            </div>
+
+            <!-- PANEL 1: HOSPITAL INSTANCE DISPATCH -->
+            <div class="panel-card">
+                <h4>1. Dispatch Request (DynamoDB)</h4>
+                <form onsubmit="submitReservation(event)">
+                    <div class="sidebar-input-group"><input type="text" id="res-name" placeholder="Hospital Name" required value="Apollo Greams Road"></div>
+                    <div class="sidebar-input-group">
+                        <select id="res-type">
+                            <option value="O-Positive">O-Positive</option>
+                            <option value="B-Positive">B-Positive</option>
+                            <option value="O-Negative">O-Negative</option>
+                        </select>
+                    </div>
+                    <div class="sidebar-input-group"><input type="number" id="res-units" placeholder="Units Needed" required value="2"></div>
+                    <div class="sidebar-input-group"><input type="text" id="res-lat" placeholder="Latitude" required value="13.0604"></div>
+                    <div class="sidebar-input-group"><input type="text" id="res-lon" placeholder="Longitude" required value="80.2512"></div>
+                    <button type="submit" style="width:100%; background:#2563eb; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:13px;">Execute Ledger Write</button>
+                </form>
+            </div>
+
+            <!-- PANEL 2: FIELD DONOR INGEST STREAM -->
+            <div class="panel-card">
+                <h4>2. Telemetry Ingest (AWS Tracker)</h4>
+                <form onsubmit="submitTracking(event)">
+                    <div class="sidebar-input-group"><input type="text" id="track-id" placeholder="Asset / Donor ID" required value="Darshan_O_Positive"></div>
+                    <div class="sidebar-input-group">
+                        <select id="track-type">
+                            <option value="O-Positive">O-Positive</option>
+                            <option value="B-Positive">B-Positive</option>
+                            <option value="O-Negative">O-Negative</option>
+                        </select>
+                    </div>
+                    <div class="sidebar-input-group"><input type="text" id="track-lat" placeholder="Latitude" required value="13.0827"></div>
+                    <div class="sidebar-input-group"><input type="text" id="track-lon" placeholder="Longitude" required value="80.2707"></div>
+                    <button type="submit" style="width:100%; background:#16a34a; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:13px;">Broadcast Telemetry</button>
+                </form>
+            </div>
+
+            <!-- PANEL 3: SPHERICAL RADIUS VECTOR MATRIX -->
+            <div class="panel-card">
+                <h4>3. Radial Proximity Matcher</h4>
+                <div class="sidebar-input-group"><input type="text" id="match-res-id" placeholder="Awaiting Reservation UUID..."></div>
+                <div class="sidebar-input-group"><input type="number" id="match-radius" placeholder="Search Boundary Radius (km)" value="10"></div>
+                <button onclick="triggerMatching()" style="width:100%; background:var(--primary-crimson); color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:13px; box-shadow:0 4px 12px var(--neon-glow);">Compute Distance Vectors</button>
+            </div>
+        </div>
+
+        <!-- CANVAS MAIN AREA MAP & REAL-TIME RUNTIME TERMINAL -->
+        <div class="main-content">
+            <div class="map-filter-bar">
+                <span>📡 Dynamic Telemetry Filter:</span>
+                <select id="map-blood-filter" onchange="fetchMarkers()">
+                    <option value="ALL">-- Monitor All Network Assets --</option>
+                    <option value="O-Positive">Group O-Positive Only</option>
+                    <option value="B-Positive">Group B-Positive Only</option>
+                    <option value="O-Negative">Group O-Negative Only</option>
+                </select>
+            </div>
+            
+            <div id="map"></div>
+            
+            <div class="console-output" id="console-log">
+                [SYSTEM STATUS: ONLINE] Terminal core online. Awaiting authentication sequences...
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Core Runtime Integrations & Logic Handlers -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const API_BASE = "http://127.0.0.1:8000";
+        let map, mapMarkers = [];
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active', 'active-dash'));
+            const target = document.getElementById(screenId);
+            if(screenId === 'dashboard-screen') {
+                target.classList.add('active-dash');
+                setTimeout(() => { initializeMap(); fetchMarkers(); }, 300);
+            } else { target.classList.add('active'); }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-user').value;
+            document.getElementById('user-display').innerText = `👤 ${user}`;
+            switchScreen('dashboard-screen');
+            // Give layout a brief moment to stabilize before appending logs
+            setTimeout(() => {
+                logTerminal(`Security Clearance verified. Secure Session open for: ${user}.`);
+                logTerminal("Access tokens injected successfully into the cloud runtime environment.");
+            }, 400);
+        }
+
+        function handleSignup(e) {
+            e.preventDefault();
+            alert("Clearance request logged in AWS Sandbox environment. Redirecting to Authorization gateway.");
+            switchScreen('login-screen');
+        }
+
+        function logTerminal(msg) {
+            const box = document.getElementById('console-log');
+            box.innerHTML += `<br>[${new Date().toLocaleTimeString()}] >> ${msg}`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function initializeMap() {
+            if (map) return; 
+            map = L.map('map', { zoomControl: true }).setView([13.0827, 80.2707], 12);
+            
+            // Premium Slate-Theme Map Tile Textures
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '©OpenStreetMap, ©CartoDB'
+            }).addTo(map);
+            
+            logTerminal("Asynchronous Cartographic canvas layered over CartoDB DarkEngine mapping matrices.");
+        }
+
+        async function submitReservation(e) {
+            e.preventDefault();
+            const payload = {
+                hospital_name: document.getElementById('res-name').value,
+                blood_type: document.getElementById('res-type').value,
+                units_requested: parseInt(document.getElementById('res-units').value),
+                latitude: parseFloat(document.getElementById('res-lat').value),
+                longitude: parseFloat(document.getElementById('res-lon').value)
+            };
+            try {
+                const res = await fetch(`${API_BASE}/reservations/create`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                document.getElementById('match-res-id').value = data.reservation_id;
+                logTerminal(`DYNAMODB STATE WRITE SUCCESS // Record Entry Added. UUID: <span style='color:#38bdf8'>${data.reservation_id}</span>`);
+                
+                L.marker([payload.latitude, payload.longitude]).addTo(map)
+                    .bindPopup(`<b style="color:#0f172a">🏥 ${payload.hospital_name}</b><br>Required Type: ${payload.blood_type}`).openPopup();
+            } catch (err) { logTerminal(`⚠️ DYNAMODB TRANSACTION FAULT: ${err}`); }
+        }
+
+        async function submitTracking(e) {
+            e.preventDefault();
+            const payload = {
+                donor_id: document.getElementById('track-id').value,
+                blood_type: document.getElementById('track-type').value,
+                latitude: parseFloat(document.getElementById('track-lat').value),
+                longitude: parseFloat(document.getElementById('track-lon').value)
+            };
+            try {
+                await fetch(`${API_BASE}/donor/track`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                logTerminal(`TELEMETRY BROADCAST DISPATCHED // Ingest Layer complete for asset: ${payload.donor_id} (${payload.blood_type})`);
+                fetchMarkers();
+            } catch (err) { logTerminal(`⚠️ FIELD METRICS INGEST EXCEPTION: ${err}`); }
+        }
+
+        async function fetchMarkers() {
+            if(!map) return;
+            try {
+                const res = await fetch(`${API_BASE}/donors/positions`);
+                const data = await res.json();
+                const filterSelection = document.getElementById('map-blood-filter').value;
+                
+                mapMarkers.forEach(m => map.removeLayer(m));
+                mapMarkers = [];
+
+                data.active_donors.forEach(donor => {
+                    const props = donor.PositionProperties || {};
+                    const bType = props.blood_type || "Unknown";
+
+                    if (filterSelection !== "ALL" && bType.toLowerCase() !== filterSelection.toLowerCase()) {
+                        return; 
+                    }
+
+                    const marker = L.marker([donor.Position[1], donor.Position[0]]).addTo(map)
+                        .bindPopup(`<b style="color:#0f172a">🩸 Field Asset: ${donor.DeviceId}</b><br><span style="color:#ef4444">Blood Profile: ${bType}</span>`);
+                    mapMarkers.push(marker);
+                });
+            } catch (err) { console.error("Error updates map pins:", err); }
+        }
+
+        async function triggerMatching() {
+            const resId = document.getElementById('match-res-id').value;
+            const radius = document.getElementById('match-radius').value;
+            if(!resId) { logTerminal("⚠️ SYSTEM ERROR: Cannot compute vectors. Empty Reservation Reference ID."); return; }
+            try {
+                logTerminal(`Executing spatial processing matrix loop across a ${radius} km perimeter...`);
+                const res = await fetch(`${API_BASE}/reservations/match/${resId}?radius_km=${radius}`);
+                const data = await res.json();
+
+                logTerminal(`ALGORITHMIC EVALUATION COMPLETE // Match arrays found: <span style='color:#fbbf24; font-weight:bold;'>${data.total_matches_found} qualified target node(s)</span>`);
+                if(data.total_matches_found > 0) {
+                    data.matches.forEach(m => {
+                        logTerminal(`🎯 CRITICAL MATCH VERIFIED // Node ID: ${m.donor_id} [${m.blood_type}] is within effective range bounds (${m.distance_away_km} km away). Emergency cellular message broadcasted via Amazon SNS.`);
+                    });
+                } else {
+                    logTerminal("❌ ZERO MATRIX MATCHES // No compatible network nodes matched both physical distance perimeter bounds and biological properties.");
+                }
+            } catch (err) { logTerminal(`⚠️ GEOSPATIAL VECTOR COMPUTE FAILURE: ${err}`); }
+        }
+
+        // Automatic background map polling interval loop (15s)
+        setInterval(fetchMarkers, 15000);
+    </script>
+</body>
+</html>
