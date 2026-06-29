@@ -43,7 +43,7 @@
         // 3. Fetch data from your Python AWS API endpoint
         async function fetchDonorPositions() {
             try {
-                const response = await fetch('http://127.0.0.1:8000/donors/positions');
+                const response = await fetch('https://qfs697gy26.execute-api.ap-south-1.amazonaws.com/dev/donors/positions');
                 const data = await response.json();
                 
                 // Clear out older pins from the map before updating
