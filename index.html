@@ -3,64 +3,110 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Real-Time Blood Tracker Dashboard</title>
+    <title>Real-Time Blood Tracker & Inventory Dashboard</title>
     <!-- Open-source interactive map styling -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f9; }
-        h2 { color: #d9534f; margin-bottom: 10px; }
-        #map { height: 500px; width: 100%; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h2 { color: #d9534f; margin-top: 0; margin-bottom: 15px; border-bottom: 2px solid #eef0f4; padding-bottom: 8px; }
+        .dashboard-container { display: flex; flex-direction: column; gap: 25px; max-width: 1200px; margin: 0 auto; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        
+        /* Map Layout Styling */
+        #map { height: 450px; width: 100%; border-radius: 8px; border: 1px solid #e1e4e8; }
         .controls { margin-bottom: 15px; }
-        button { background-color: #d9534f; color: white; border: none; padding: 10px 15px; font-size: 14px; border-radius: 6px; cursor: pointer; }
+        
+        /* Interactive Search UI Elements */
+        .search-panel { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        select { padding: 10px 15px; font-size: 14px; border-radius: 6px; border: 1px solid #ccd1d9; background-color: white; min-width: 120px; cursor: pointer; }
+        select:focus { outline: none; border-color: #d9534f; }
+        
+        /* Button Configurations */
+        button { background-color: #d9534f; color: white; border: none; padding: 10px 18px; font-size: 14px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: background 0.2s ease; }
         button:hover { background-color: #c9302c; }
+        
+        /* Dynamic Table Styling */
+        .inventory-table { width: 100%; border-collapse: collapse; margin-top: 10px; text-align: left; }
+        .inventory-table th { background-color: #f8f9fa; color: #495057; padding: 12px 15px; border-bottom: 2px solid #dee2e6; font-size: 14px; }
+        .inventory-table td { padding: 12px 15px; border-bottom: 1px solid #dee2e6; font-size: 14px; color: #333; }
+        .inventory-table tr:hover { background-color: #f8f9fa; }
+        
+        /* Status Badges */
+        .badge-loc { background-color: #e8f4fd; color: #1d88e5; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-units { background-color: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-units.high-stock { background-color: #d4edda; color: #155724; }
+        
+        /* Loading & Error Messages */
+        .status-msg { padding: 15px; font-style: italic; color: #6c757d; }
     </style>
 </head>
 <body>
 
-    <h2>Live Blood Donor Tracking Map</h2>
-    <div class="controls">
-        <button onclick="fetchDonorPositions()">🔄 Refresh Live Donors</button>
-    </div>
+    <div class="dashboard-container">
 
-    <!-- Map Container -->
-    <div id="map"></div>
+        <!-- LAYER 1: LIVE MAP TRACKER PANEL -->
+        <div class="card">
+            <h2>Live Blood Donor Tracking Map</h2>
+            <div class="controls">
+                <button onclick="fetchDonorPositions()">🔄 Refresh Live Donors</button>
+            </div>
+            <!-- Map Target -->
+            <div id="map"></div>
+        </div>
+
+        <!-- LAYER 2: CENTRAL INVENTORY LOOKUP ENGINE -->
+        <div class="card">
+            <h2>Real-Time Blood Bank Inventory Search</h2>
+            <div class="search-panel">
+                <label for="bloodGroup" style="font-weight: bold; color: #495057;">Select Blood Type:</label>
+                <select id="bloodGroup">
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                    <option value="A+">A+</option>
+                    <option value="B+">B+</option>
+                </select>
+                <button onclick="fetchBloodStock()">🔍 Search Stock Levels</button>
+            </div>
+            
+            <!-- Table Target Location -->
+            <div id="searchResults">
+                <p class="status-msg">Select a group type above to check live regional database stock counts.</p>
+            </div>
+        </div>
+
+    </div>
 
     <!-- Open-source interactive map script engine -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        // 1. Initialize the map centered around Chennai [Latitude, Longitude]
+        // ==========================================
+        // 1. MAP DISCOVERY MANAGEMENT PIPELINE
+        // ==========================================
         const map = L.map('map').setView([13.0827, 80.2707], 12);
 
-        // 2. Load open-source map tile textures
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '© OpenStreetMap contributors'
         }).addTo(map);
 
-        // Array to keep track of active map pins
         let mapMarkers = [];
 
-        // 3. Fetch data from your Python AWS API endpoint
         async function fetchDonorPositions() {
             try {
                 const response = await fetch('https://qfs697gy26.execute-api.ap-south-1.amazonaws.com/dev/donors/positions');
                 const data = await response.json();
                 
-                // Clear out older pins from the map before updating
                 mapMarkers.forEach(marker => map.removeLayer(marker));
                 mapMarkers = [];
 
-                // Loop through every donor coordinate sent back by Amazon Location Service
                 data.active_donors.forEach(donor => {
                     const donorId = donor.DeviceId;
-                    const longitude = donor.Position[0]; // AWS Order is [Lon, Lat]
+                    const longitude = donor.Position[0]; 
                     const latitude = donor.Position[1];
                     const timestamp = new Date(donor.SampleTime).toLocaleTimeString();
 
-                    // Create a visual red map pin for the donor
                     const marker = L.marker([latitude, longitude]).addTo(map)
-                        .bindPopup(`<b>Donor:</b> ${donorId}<br><b>Last Updated:</b> ${timestamp}`)
-                        .openPopup();
+                        .bindPopup(`<b>Donor:</b> ${donorId}<br><b>Last Updated:</b> ${timestamp}`);
                     
                     mapMarkers.push(marker);
                 });
@@ -70,11 +116,67 @@
             }
         }
 
-        // Run the fetch function automatically the split second the page finishes loading
+        // Auto initialization on load
         fetchDonorPositions();
-        
-        // Auto-refresh the map pins every 10 seconds for real-time simulation
         setInterval(fetchDonorPositions, 10000);
+
+        // ==========================================
+        // 2. CENTRAL INVENTORY RESOURCE LOOKUP ENGINE
+        // ==========================================
+        async function fetchBloodStock() {
+            const bloodGroup = document.getElementById('bloodGroup').value; 
+            const resultsContainer = document.getElementById('searchResults');
+            
+            resultsContainer.innerHTML = '<p class="status-msg">Querying serverless AWS framework routing rows...</p>';
+            
+            try {
+                // Hits your deployed blood bank inventory filtering microservice
+                const response = await fetch(`https://qfs697gy26.execute-api.ap-south-1.amazonaws.com/dev/search?blood_type=${encodeURIComponent(bloodGroup)}`);
+                const data = await response.json();
+                
+                resultsContainer.innerHTML = '';
+                
+                if (!data.inventory || data.inventory.length === 0) {
+                    resultsContainer.innerHTML = '<p class="status-msg">No current active units registered for this type across nodes.</p>';
+                    return;
+                }
+                
+                // Build output table mapping PostgreSQL rows dynamically
+                let tableHTML = `
+                    <table class="inventory-table">
+                        <thead>
+                            <tr>
+                                <th>Blood Bank Facility</th>
+                                <th>Location (Chennai)</th>
+                                <th>Available Stock</th>
+                                <th>Contact Number</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                
+                data.inventory.forEach(item => {
+                    // Highlight rows with robust stock levels (> 10 units) with a green badge
+                    const unitClass = item.available_units >= 10 ? 'badge-units high-stock' : 'badge-units';
+                    
+                    tableHTML += `
+                        <tr>
+                            <td><strong>${item.blood_bank_name}</strong></td>
+                            <td><span class="badge-loc">${item.location}</span></td>
+                            <td><span class="${unitClass}">${item.available_units} Units</span></td>
+                            <td><a href="tel:${item.contact_number}" style="color: #1d88e5; text-decoration: none; font-weight: 500;">${item.contact_number}</a></td>
+                        </tr>
+                    `;
+                });
+                
+                tableHTML += '</tbody></table>';
+                resultsContainer.innerHTML = tableHTML;
+                
+            } catch (error) {
+                console.error("API Inventory Query Error:", error);
+                resultsContainer.innerHTML = '<p class="status-msg" style="color: #d9534f; font-weight: bold;">Unable to reach cloud relational database infrastructure rules.</p>';
+            }
+        }
     </script>
 </body>
 </html>
